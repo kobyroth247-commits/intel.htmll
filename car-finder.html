@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APEX — Find Your Perfect Car</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Outfit:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --gold: #C9A84C;
+    --gold-light: #E8C97A;
+    --gold-dim: #8A6B2A;
+    --obsidian: #080A0E;
+    --carbon: #0E1117;
+    --slate: #141820;
+    --ash: #1C2230;
+    --mist: #2A3347;
+    --silver: #8A9BB5;
+    --pearl: #D4DCE8;
+    --white: #F0F4FA;
+    --accent-red: #C0392B;
+    --accent-blue: #1E6B9A;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--obsidian);
+    color: var(--white);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 300;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* Custom Cursor */
+  #cursor {
+    position: fixed; top: 0; left: 0;
+    width: 8px; height: 8px;
+    background: var(--gold);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 99999;
+    transform: translate(-50%, -50%);
+    transition: transform 0.1s, width 0.3s, height 0.3s, background 0.3s;
+  }
+  #cursor-ring {
+    position: fixed; top: 0; left: 0;
+    width: 36px; height: 36px;
+    border: 1px solid rgba(201,168,76,0.5);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 99998;
+    transform: translate(-50%, -50%);
+    transition: transform 0.15s ease-out, width 0.3s, height 0.3s, border-color 0.3s;
+  }
+  body:has(button:hover) #cursor { width: 14px; height: 14px; background: var(--gold-light); }
+  body:has(button:hover) #cursor-ring { width: 48px; height: 48px; border-color: var(--gold); }
+
+  /* 3D Canvas */
+  #canvas-bg {
+    position: fixed; inset: 0; z-index: 0;
+    pointer-events: none;
+  }
+
+  /* Overlay Grain */
+  #grain {
+    position: fixed; inset: 0; z-index: 1;
+    pointer-events: none;
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    background-size: 200px;
+  }
+
+  /* App */
+  #app {
+    position: relative; z-index: 10;
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+  }
+
+  /* Header */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2rem 4rem;
+    border-bottom: 1px solid rgba(201,168,76,0.1);
+    backdrop-filter: blur(20px);
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  }
+  .logo {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.8rem; font-weight: 300;
+    letter-spacing: 0.4em;
+    color: var(--gold);
+    text-transform: uppercase;
+  }
+  .logo span { color: var(--white); }
+  nav { display: flex; gap: 2.5rem; align-items: center; }
+  nav a {
+    font-size: 0.7rem; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--silver);
+    text-decoration: none;
+    transition: color 0.3s;
+  }
+  nav a:hover { color: var(--gold); }
+  .header-badge {
+    font-size: 0.6rem; letter-spacing: 0.25em;
+    text-transform: uppercase; color: var(--gold);
+    border: 1px solid rgba(201,168,76,0.3);
+    padding: 0.4rem 1rem;
+    border-radius: 100px;
+  }
+
+  /* Screens */
+  .screen {
+    min-height: 100vh; padding-top: 100px;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transform: translateY(30px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+    pointer-events: none; position: absolute; inset: 0;
+  }
+  .screen.active {
+    opacity: 1; transform: translateY(0);
+    pointer-events: all; position: relative;
+  }
+  .screen.exit {
+    opacity: 0; transform: translateY(-30px);
+    pointer-events: none;
+  }
+
+  /* ─── HERO ─── */
+  #hero { flex-direction: column; text-align: center; padding: 120px 4rem 4rem; }
+  .hero-eyebrow {
+    font-size: 0.65rem; letter-spacing: 0.4em;
+    text-transform: uppercase; color: var(--gold);
+    margin-bottom: 2rem;
+    display: flex; align-items: center; justify-content: center; gap: 1rem;
+  }
+  .hero-eyebrow::before, .hero-eyebrow::after {
+    content: ''; display: block; width: 40px; height: 1px;
+    background: linear-gradient(to right, transparent, var(--gold-dim));
+  }
+  .hero-eyebrow::after { transform: scaleX(-1); }
+  .hero-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(4rem, 8vw, 9rem);
+    font-weight: 300; line-height: 1.0;
+    color: var(--white);
+    margin-bottom: 1.5rem;
+  }
+  .hero-title em { font-style: italic; color: var(--gold); }
+  .hero-subtitle {
+    font-size: 0.9rem; font-weight: 300;
+    color: var(--silver); letter-spacing: 0.05em;
+    max-width: 480px; line-height: 1.9; margin: 0 auto 3.5rem;
+  }
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 0.8rem;
+    background: var(--gold);
+    color: var(--obsidian);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.7rem; font-weight: 500;
+    letter-spacing: 0.2em; text-transform: uppercase;
+    padding: 1.1rem 2.5rem;
+    border: none; border-radius: 2px; cursor: none;
+    transition: background 0.3s, transform 0.2s, box-shadow 0.3s;
+    box-shadow: 0 4px 30px rgba(201,168,76,0.2);
+  }
+  .btn-primary:hover {
+    background: var(--gold-light);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 40px rgba(201,168,76,0.35);
+  }
+  .btn-primary .arrow { font-size: 1rem; transition: transform 0.3s; }
+  .btn-primary:hover .arrow { transform: translateX(4px); }
+  .hero-stats {
+    display: flex; gap: 4rem; justify-content: center;
+    margin-top: 5rem; padding-top: 3rem;
+    border-top: 1px solid rgba(255,255,255,0.05);
+  }
+  .stat { text-align: center; }
+  .stat-num {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 2.8rem; font-weight: 300;
+    color: var(--gold); display: block; line-height: 1;
+  }
+  .stat-label {
+    font-size: 0.6rem; letter-spacing: 0.25em;
+    text-transform: uppercase; color: var(--silver);
+    margin-top: 0.4rem; display: block;
+  }
+
+  /* ─── QUIZ ─── */
+  #quiz { flex-direction: column; align-items: center; padding: 120px 4rem 6rem; }
+  .quiz-container { width: 100%; max-width: 860px; }
+  .quiz-progress {
+    display: flex; align-items: center; gap: 1rem; margin-bottom: 4rem;
+  }
+  .quiz-step-label {
+    font-size: 0.6rem; letter-spacing: 0.25em;
+    text-transform: uppercase; color: var(--gold);
+    white-space: nowrap;
+  }
+  .progress-track {
+    flex: 1; height: 1px;
+    background: rgba(255,255,255,0.08);
+    position: relative;
+  }
+  .progress-fill {
+    position: absolute; top: 0; left: 0; height: 100%;
+    background: linear-gradient(to right, var(--gold-dim), var(--gold));
+    transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+  }
+  .quiz-q-label {
+    font-size: 0.6rem; letter-spacing: 0.3em;
+    text-transform: uppercase; color: var(--gold-dim);
+    margin-bottom: 1rem;
+  }
+  .quiz-question {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(2rem, 4vw, 3.2rem);
+    font-weight: 300; line-height: 1.25;
+    color: var(--white); margin-bottom: 0.8rem;
+  }
+  .quiz-hint {
+    font-size: 0.82rem; color: var(--silver);
+    margin-bottom: 3rem; line-height: 1.7;
+  }
+  .options-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 1rem; margin-bottom: 2.5rem;
+  }
+  .option-card {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 4px; padding: 1.5rem 1.6rem;
+    cursor: none; position: relative; overflow: hidden;
+    transition: border-color 0.3s, background 0.3s, transform 0.2s;
+  }
+  .option-card::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(201,168,76,0.05), transparent);
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .option-card:hover::before { opacity: 1; }
+  .option-card:hover {
+    border-color: rgba(201,168,76,0.3);
+    transform: translateY(-3px);
+  }
+  .option-card.selected {
+    border-color: var(--gold);
+    background: rgba(201,168,76,0.06);
+  }
+  .option-card.selected::before { opacity: 1; }
+  .option-icon {
+    font-size: 1.6rem; margin-bottom: 0.8rem; display: block;
+  }
+  .option-title {
+    font-size: 0.95rem; font-weight: 400; color: var(--white);
+    margin-bottom: 0.3rem;
+  }
+  .option-desc {
+    font-size: 0.75rem; color: var(--silver); line-height: 1.5;
+  }
+  .option-check {
+    position: absolute; top: 1rem; right: 1rem;
+    width: 18px; height: 18px;
+    border: 1px solid rgba(201,168,76,0.3);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.6rem; color: var(--gold);
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .option-card.selected .option-check { opacity: 1; }
+  .quiz-nav {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 2rem;
+  }
+  .btn-ghost {
+    background: none; border: 1px solid rgba(255,255,255,0.1);
+    color: var(--silver); font-family: 'Outfit', sans-serif;
+    font-size: 0.7rem; letter-spacing: 0.15em; text-transform: uppercase;
+    padding: 0.85rem 1.8rem; border-radius: 2px; cursor: none;
+    transition: all 0.3s;
+  }
+  .btn-ghost:hover { border-color: var(--silver); color: var(--white); }
+  .btn-ghost:disabled { opacity: 0.25; pointer-events: none; }
+
+  /* Slider question */
+  .slider-wrap { margin-bottom: 3rem; }
+  .slider-labels {
+    display: flex; justify-content: space-between;
+    font-size: 0.7rem; color: var(--silver);
+    letter-spacing: 0.1em; margin-bottom: 1.5rem;
+  }
+  .slider-value {
+    text-align: center;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 3rem; font-weight: 300; color: var(--gold);
+    margin-bottom: 1.5rem;
+  }
+  input[type=range] {
+    width: 100%; -webkit-appearance: none;
+    height: 2px; background: rgba(255,255,255,0.1);
+    outline: none; border-radius: 1px;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--gold);
+    cursor: none;
+    border: 3px solid var(--obsidian);
+    box-shadow: 0 0 20px rgba(201,168,76,0.5);
+    transition: box-shadow 0.3s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover {
+    box-shadow: 0 0 30px rgba(201,168,76,0.7);
+  }
+
+  /* ─── LOADING ─── */
+  #loading {
+    flex-direction: column; align-items: center; text-align: center;
+  }
+  .loading-orb {
+    width: 120px; height: 120px; position: relative; margin-bottom: 3rem;
+  }
+  .orb-ring {
+    position: absolute; border-radius: 50%;
+    border: 1px solid transparent; animation: orbit 3s linear infinite;
+  }
+  .orb-ring:nth-child(1) {
+    inset: 0; border-top-color: var(--gold);
+    animation-duration: 2s;
+  }
+  .orb-ring:nth-child(2) {
+    inset: 12px; border-right-color: var(--gold-dim);
+    animation-duration: 3s; animation-direction: reverse;
+  }
+  .orb-ring:nth-child(3) {
+    inset: 24px; border-bottom-color: rgba(201,168,76,0.3);
+    animation-duration: 4s;
+  }
+  .orb-core {
+    position: absolute; inset: 36px;
+    background: radial-gradient(circle at 40% 40%, var(--gold-dim), transparent);
+    border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes orbit { to { transform: rotate(360deg); } }
+  @keyframes pulse { 0%,100% { opacity: 0.5; } 50% { opacity: 1; } }
+  .loading-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 2rem; font-weight: 300; color: var(--white);
+    margin-bottom: 1rem;
+  }
+  .loading-text {
+    font-size: 0.8rem; color: var(--silver); letter-spacing: 0.1em;
+  }
+  .loading-dots { display: inline-flex; gap: 4px; }
+  .loading-dots span {
+    width: 4px; height: 4px; border-radius: 50%;
+    background: var(--gold); animation: dot 1.4s ease-in-out infinite;
+  }
+  .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes dot { 0%,80%,100%{opacity:0.2;transform:scale(0.8)} 40%{opacity:1;transform:scale(1)} }
+
+  /* ─── RESULT ─── */
+  #result { flex-direction: column; align-items: center; padding: 100px 4rem 6rem; }
+  .result-container { width: 100%; max-width: 1100px; }
+  .result-eyebrow {
+    font-size: 0.6rem; letter-spacing: 0.4em;
+    text-transform: uppercase; color: var(--gold);
+    text-align: center; margin-bottom: 1.5rem;
+    display: flex; align-items: center; justify-content: center; gap: 1rem;
+  }
+  .result-eyebrow::before, .result-eyebrow::after {
+    content: ''; display: block; width: 50px; height: 1px;
+    background: linear-gradient(to right, transparent, var(--gold-dim));
+  }
+  .result-eyebrow::after { transform: scaleX(-1); }
+  .result-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(2.5rem, 5vw, 5rem);
+    font-weight: 300; text-align: center; color: var(--white);
+    line-height: 1.1; margin-bottom: 1rem;
+  }
+  .result-title strong {
+    font-weight: 300; color: var(--gold); font-style: italic;
+  }
+  .result-tagline {
+    text-align: center; font-size: 0.85rem; color: var(--silver);
+    max-width: 500px; margin: 0 auto 4rem; line-height: 1.8;
+  }
+  .result-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 1.5rem; margin-bottom: 1.5rem;
+  }
+  .result-card {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 4px; padding: 2rem;
+    position: relative; overflow: hidden;
+  }
+  .result-card::after {
+    content: ''; position: absolute;
+    top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(to right, transparent, var(--gold-dim), transparent);
+    opacity: 0.5;
+  }
+  .result-card.featured {
+    border-color: rgba(201,168,76,0.25);
+    background: rgba(201,168,76,0.04);
+    grid-column: 1 / -1;
+  }
+  .card-badge {
+    display: inline-block;
+    font-size: 0.55rem; letter-spacing: 0.25em;
+    text-transform: uppercase; color: var(--gold);
+    border: 1px solid rgba(201,168,76,0.3);
+    padding: 0.3rem 0.8rem; border-radius: 100px;
+    margin-bottom: 1.5rem;
+  }
+  .car-name {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 2rem; font-weight: 300; color: var(--white);
+    margin-bottom: 0.3rem;
+  }
+  .car-brand {
+    font-size: 0.7rem; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--silver);
+    margin-bottom: 1.5rem;
+  }
+  .car-desc {
+    font-size: 0.82rem; color: var(--silver);
+    line-height: 1.8; margin-bottom: 1.5rem;
+  }
+  .car-specs {
+    display: flex; flex-wrap: wrap; gap: 0.8rem;
+  }
+  .spec-tag {
+    font-size: 0.65rem; letter-spacing: 0.15em;
+    text-transform: uppercase; color: var(--pearl);
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    padding: 0.3rem 0.8rem; border-radius: 2px;
+  }
+  .car-price {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.5rem; font-weight: 300; color: var(--gold);
+    margin-top: 1.5rem;
+  }
+  .car-emoji {
+    font-size: 4rem; margin-bottom: 1rem; display: block;
+    filter: drop-shadow(0 4px 20px rgba(201,168,76,0.3));
+  }
+  .match-score {
+    display: flex; align-items: center; gap: 0.6rem;
+    margin-top: 1rem;
+  }
+  .score-track {
+    flex: 1; height: 2px; background: rgba(255,255,255,0.08); border-radius: 1px;
+  }
+  .score-fill {
+    height: 100%; background: linear-gradient(to right, var(--gold-dim), var(--gold));
+    border-radius: 1px; transition: width 1.5s cubic-bezier(0.4,0,0.2,1) 0.5s;
+  }
+  .score-label { font-size: 0.65rem; color: var(--gold); letter-spacing: 0.1em; }
+  .result-cta {
+    display: flex; gap: 1rem; justify-content: center; margin-top: 3rem;
+    flex-wrap: wrap;
+  }
+  .btn-outline {
+    background: none; border: 1px solid rgba(201,168,76,0.3);
+    color: var(--gold); font-family: 'Outfit', sans-serif;
+    font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase;
+    padding: 1rem 2rem; border-radius: 2px; cursor: none;
+    transition: all 0.3s;
+  }
+  .btn-outline:hover {
+    border-color: var(--gold);
+    background: rgba(201,168,76,0.06);
+  }
+
+  /* Divider */
+  .divider {
+    width: 60px; height: 1px; margin: 0 auto 4rem;
+    background: linear-gradient(to right, transparent, var(--gold-dim), transparent);
+  }
+
+  /* Ambient glow spots */
+  .glow {
+    position: fixed; border-radius: 50%;
+    filter: blur(80px); pointer-events: none; z-index: 0;
+  }
+  .glow-1 {
+    width: 600px; height: 600px;
+    top: -200px; left: -100px;
+    background: rgba(201,168,76,0.04);
+  }
+  .glow-2 {
+    width: 400px; height: 400px;
+    bottom: -100px; right: -50px;
+    background: rgba(30,107,154,0.04);
+  }
+
+  /* Thin line decoration */
+  .line-dec {
+    position: fixed; pointer-events: none; z-index: 2;
+  }
+  .line-dec-v {
+    width: 1px; top: 0; bottom: 0;
+    background: linear-gradient(to bottom, transparent, rgba(201,168,76,0.06), transparent);
+  }
+  .line-dec-v.left { left: 4rem; }
+  .line-dec-v.right { right: 4rem; }
+
+  @media (max-width: 700px) {
+    header { padding: 1.5rem 1.5rem; }
+    nav { display: none; }
+    #hero, #quiz, #result { padding-left: 1.5rem; padding-right: 1.5rem; }
+    .result-grid { grid-template-columns: 1fr; }
+    .result-card.featured { grid-column: 1; }
+    .hero-stats { gap: 2rem; }
+    .line-dec-v { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<canvas id="canvas-bg"></canvas>
+<div id="grain"></div>
+<div class="glow glow-1"></div>
+<div class="glow glow-2"></div>
+<div class="line-dec line-dec-v left"></div>
+<div class="line-dec line-dec-v right"></div>
+
+<div id="app">
+  <header>
+    <div class="logo">APE<span>X</span></div>
+    <nav>
+      <a href="#">Collection</a>
+      <a href="#">Experience</a>
+      <a href="#">About</a>
+    </nav>
+    <div class="header-badge">Est. MMXXIV</div>
+  </header>
+
+  <!-- HERO -->
+  <div class="screen active" id="hero">
+    <div style="max-width:800px; margin: 0 auto;">
+      <div class="hero-eyebrow">Precision Automotive Intelligence</div>
+      <h1 class="hero-title">Find Your<br><em>Perfect</em> Car</h1>
+      <p class="hero-subtitle">A curated intelligence experience designed to match your lifestyle, aspirations, and desires to the world's most extraordinary automobiles.</p>
+      <button class="btn-primary" id="start-btn">
+        Begin the Experience <span class="arrow">→</span>
+      </button>
+      <div class="hero-stats">
+        <div class="stat">
+          <span class="stat-num">847</span>
+          <span class="stat-label">Vehicles Profiled</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num">12</span>
+          <span class="stat-label">Precision Questions</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num">99%</span>
+          <span class="stat-label">Match Accuracy</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUIZ -->
+  <div class="screen" id="quiz">
+    <div class="quiz-container">
+      <div class="quiz-progress">
+        <span class="quiz-step-label" id="step-label">01 / 07</span>
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-fill" style="width:14%"></div>
+        </div>
+      </div>
+      <div id="question-area"></div>
+      <div class="quiz-nav">
+        <button class="btn-ghost" id="back-btn" disabled>← Back</button>
+        <button class="btn-primary" id="next-btn">Next <span class="arrow">→</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="screen" id="loading">
+    <div>
+      <div class="loading-orb">
+        <div class="orb-ring"></div>
+        <div class="orb-ring"></div>
+        <div class="orb-ring"></div>
+        <div class="orb-core"></div>
+      </div>
+      <div class="loading-title">Curating your match</div>
+      <div class="loading-text">Analysing <span class="loading-dots"><span></span><span></span><span></span></span></div>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="screen" id="result">
+    <div class="result-container" id="result-content"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// CURSOR
+// ═══════════════════════════════════════════════
+const cursor = document.getElementById('cursor');
+const cursorRing = document.getElementById('cursor-ring');
+let mx = 0, my = 0, rx = 0, ry = 0;
+document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
+function animCursor() {
+  cursor.style.left = mx + 'px'; cursor.style.top = my + 'px';
+  rx += (mx - rx) * 0.12; ry += (my - ry) * 0.12;
+  cursorRing.style.left = rx + 'px'; cursorRing.style.top = ry + 'px';
+  requestAnimationFrame(animCursor);
+}
+animCursor();
+
+// ═══════════════════════════════════════════════
+// THREE.JS 3D BACKGROUND
+// ═══════════════════════════════════════════════
+(function() {
+  const canvas = document.getElementById('canvas-bg');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.set(0, 0, 40);
+
+  // Floating golden particles
+  const pGeo = new THREE.BufferGeometry();
+  const count = 200;
+  const positions = new Float32Array(count * 3);
+  const velocities = [];
+  for (let i = 0; i < count; i++) {
+    positions[i*3] = (Math.random()-0.5)*80;
+    positions[i*3+1] = (Math.random()-0.5)*60;
+    positions[i*3+2] = (Math.random()-0.5)*40;
+    velocities.push({
+      x: (Math.random()-0.5)*0.01,
+      y: (Math.random()-0.5)*0.008 + 0.004,
+      z: 0
+    });
+  }
+  pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const pMat = new THREE.PointsMaterial({ color: 0xC9A84C, size: 0.15, transparent: true, opacity: 0.5 });
+  const particles = new THREE.Points(pGeo, pMat);
+  scene.add(particles);
+
+  // Wireframe luxury car silhouette (abstract geometric shape)
+  const carGroup = new THREE.Group();
+  scene.add(carGroup);
+
+  // Body
+  const bodyGeo = new THREE.BoxGeometry(14, 2.5, 5);
+  const edgeMat = new THREE.MeshBasicMaterial({ color: 0xC9A84C, wireframe: true, transparent: true, opacity: 0.06 });
+  const body = new THREE.Mesh(bodyGeo, edgeMat);
+  body.position.y = -0.5;
+  carGroup.add(body);
+
+  // Cabin
+  const cabinGeo = new THREE.BoxGeometry(7, 2, 4.2);
+  const cabin = new THREE.Mesh(cabinGeo, edgeMat);
+  cabin.position.set(-0.5, 1.2, 0);
+  carGroup.add(cabin);
+
+  // Wheels
+  const wheelGeo = new THREE.TorusGeometry(1.3, 0.2, 8, 24);
+  const wheelMat = new THREE.MeshBasicMaterial({ color: 0xC9A84C, wireframe: true, transparent: true, opacity: 0.08 });
+  const wPositions = [[-4.5,-1.8,2.8],[-4.5,-1.8,-2.8],[4.5,-1.8,2.8],[4.5,-1.8,-2.8]];
+  wPositions.forEach(p => {
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.position.set(...p); w.rotation.y = Math.PI/2;
+    carGroup.add(w);
+  });
+
+  // Thin accent lines
+  const lineMat = new THREE.LineBasicMaterial({ color: 0xC9A84C, transparent: true, opacity: 0.15 });
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(-8, -0.5, 2.6), new THREE.Vector3(8, -0.5, 2.6)
+  ]);
+  scene.add(new THREE.Line(lineGeo, lineMat));
+
+  // Large ambient ring
+  const ringGeo = new THREE.TorusGeometry(22, 0.05, 2, 100);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xC9A84C, transparent: true, opacity: 0.04 });
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.rotation.x = Math.PI / 2.5;
+  scene.add(ring);
+
+  carGroup.position.set(0, -2, -5);
+  carGroup.scale.setScalar(0.9);
+
+  let mouseX = 0, mouseY = 0;
+  document.addEventListener('mousemove', e => {
+    mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+    mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  let t = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    t += 0.005;
+    carGroup.rotation.y += (mouseX * 0.3 - carGroup.rotation.y) * 0.03;
+    carGroup.rotation.x += (-mouseY * 0.1 - carGroup.rotation.x) * 0.03;
+    carGroup.position.y = -2 + Math.sin(t) * 0.3;
+    ring.rotation.z += 0.001;
+
+    // Particle drift
+    const pos = particles.geometry.attributes.position.array;
+    for (let i = 0; i < count; i++) {
+      pos[i*3] += velocities[i].x;
+      pos[i*3+1] += velocities[i].y;
+      pos[i*3+2] += velocities[i].z;
+      if (pos[i*3+1] > 32) pos[i*3+1] = -32;
+      if (pos[i*3] > 42) pos[i*3] = -42;
+    }
+    particles.geometry.attributes.position.needsUpdate = true;
+
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+
+// ═══════════════════════════════════════════════
+// QUIZ DATA
+// ═══════════════════════════════════════════════
+const questions = [
+  {
+    id: 'usage',
+    question: 'How will this car serve your life?',
+    hint: 'Your primary use shapes everything — from engine choice to interior refinement.',
+    type: 'options',
+    options: [
+      { icon: '🏙️', title: 'Urban Sophisticate', desc: 'City commuting, effortless parking, modern convenience.', value: 'city' },
+      { icon: '🛣️', title: 'Grand Tourer', desc: 'Long-distance drives, motorway presence, relentless comfort.', value: 'touring' },
+      { icon: '🏔️', title: 'All-Terrain Explorer', desc: 'Adventure beyond paved roads, commanding capability.', value: 'offroad' },
+      { icon: '🏁', title: 'Performance Enthusiast', desc: 'Track days, canyon carving, visceral driving emotion.', value: 'sport' },
+    ]
+  },
+  {
+    id: 'budget',
+    question: 'What is your investment horizon?',
+    hint: 'We curate across the full spectrum — from inspired value to rarified excess.',
+    type: 'slider',
+    min: 30000, max: 500000, step: 5000, default: 80000,
+    format: v => '$' + (v >= 1000 ? (v/1000).toFixed(0)+'k' : v),
+    label: 'Maximum budget'
+  },
+  {
+    id: 'power',
+    question: 'How should your car move you?',
+    hint: 'The powertrain defines not just performance, but philosophy.',
+    type: 'options',
+    options: [
+      { icon: '⚡', title: 'Pure Electric', desc: 'Silent torque, zero emissions, the future arrived early.', value: 'ev' },
+      { icon: '🔋', title: 'Hybrid Intelligence', desc: 'The best of both worlds — efficiency without compromise.', value: 'hybrid' },
+      { icon: '🔥', title: 'Internal Combustion', desc: 'Mechanical soul, analogue emotion, pure driving theatre.', value: 'ice' },
+      { icon: '🏎️', title: 'Performance V8/V10', desc: 'Excess as art form. Power without apology.', value: 'v8' },
+    ]
+  },
+  {
+    id: 'body',
+    question: 'Select your ideal silhouette.',
+    hint: 'Form follows function, but style is non-negotiable.',
+    type: 'options',
+    options: [
+      { icon: '🚗', title: 'Saloon / Sedan', desc: 'Timeless proportion, four-door elegance.', value: 'sedan' },
+      { icon: '🚙', title: 'SUV / Crossover', desc: 'Commanding presence, versatile luxury.', value: 'suv' },
+      { icon: '🏎️', title: 'Coupé / Roadster', desc: 'Two doors, pure intent, dramatic lines.', value: 'coupe' },
+      { icon: '🚐', title: 'Estate / Wagon', desc: 'Practicality elevated to art.', value: 'estate' },
+    ]
+  },
+  {
+    id: 'character',
+    question: 'What character moves you?',
+    hint: 'Every great car has a personality. Which speaks to your soul?',
+    type: 'options',
+    options: [
+      { icon: '👑', title: 'Understated Prestige', desc: 'Those who know, know. Quiet confidence.', value: 'prestige' },
+      { icon: '💎', title: 'Outright Luxury', desc: 'Opulence made tangible. No compromises.', value: 'luxury' },
+      { icon: '🔥', title: 'Dynamic & Aggressive', desc: 'Turns heads before a word is spoken.', value: 'aggressive' },
+      { icon: '🌿', title: 'Mindful & Sustainable', desc: 'Performance with conscience.', value: 'eco' },
+    ]
+  },
+  {
+    id: 'tech',
+    question: 'What is your relationship with technology?',
+    hint: 'Modern cars range from digital palaces to analogue purists.',
+    type: 'options',
+    options: [
+      { icon: '🤖', title: 'Fully Autonomous', desc: 'Let the car drive. I prefer to arrive relaxed.', value: 'auto' },
+      { icon: '📱', title: 'Connected & Smart', desc: 'Cutting-edge infotainment without losing control.', value: 'smart' },
+      { icon: '🎯', title: 'Driver-Focused', desc: 'Minimal distraction. Maximum engagement.', value: 'driver' },
+      { icon: '⚙️', title: 'Mechanical Purity', desc: 'Analogue dials, manual gearbox, raw feedback.', value: 'analog' },
+    ]
+  },
+  {
+    id: 'priority',
+    question: 'Your single non-negotiable?',
+    hint: 'If you could only have one, which quality defines your perfect car?',
+    type: 'options',
+    options: [
+      { icon: '🛋️', title: 'Supreme Comfort', desc: 'Every journey should feel like a private jet cabin.', value: 'comfort' },
+      { icon: '⚡', title: 'Raw Performance', desc: 'Speed is the only language that matters.', value: 'performance' },
+      { icon: '🏆', title: 'Iconic Status', desc: 'The badge must command instant recognition.', value: 'status' },
+      { icon: '🔧', title: 'Engineering Marvel', desc: 'Technical brilliance above all else.', value: 'engineering' },
+    ]
+  },
+];
+
+// ═══════════════════════════════════════════════
+// CAR DATABASE
+// ═══════════════════════════════════════════════
+const carDatabase = [
+  {
+    id: 'taycan',
+    name: 'Taycan Turbo S',
+    brand: 'PORSCHE',
+    emoji: '🏎️',
+    desc: 'The electric sports car redefined. Blistering acceleration with the DNA of a true sports car legend, wrapped in four doors of breathtaking German precision.',
+    price: 'From $187,400',
+    specs: ['EV Powertrain', '750+ hp', '0–60 in 2.6s', 'AWD', 'Saloon / Sport Turismo'],
+    tags: ['ev','sport','sedan','driver','performance'],
+    budget: 187000,
+    score: { ev:10, sport:9, sedan:8, driver:9, performance:10, engineering:10 }
+  },
+  {
+    id: 'rolls',
+    name: 'Ghost Extended',
+    brand: 'ROLLS-ROYCE',
+    emoji: '👑',
+    desc: 'The post opulence Rolls-Royce. A masterpiece of restraint and architecture — the most technologically advanced car ever to bear the Spirit of Ecstasy.',
+    price: 'From $370,000',
+    specs: ['6.75L Twin-Turbo V12', 'AWD', 'Bespoke Interior', 'Magic Carpet Ride', 'Whisper Quiet'],
+    tags: ['luxury','sedan','smart','prestige','status'],
+    budget: 370000,
+    score: { luxury:10, sedan:9, prestige:10, smart:8, status:10, comfort:10 }
+  },
+  {
+    id: 'urus',
+    name: 'Urus Performante',
+    brand: 'LAMBORGHINI',
+    emoji: '🦁',
+    desc: 'The world\'s first Super Sport Utility Vehicle. Lamborghini\'s rampaging bull dressed in the body of an SUV — utterly impractical and completely irresistible.',
+    price: 'From $230,000',
+    specs: ['4.0L Twin-Turbo V8', '666 hp', '0–60 in 3.3s', 'AWD', 'Track & Off-Road Modes'],
+    tags: ['v8','suv','aggressive','performance','status'],
+    budget: 230000,
+    score: { v8:10, suv:10, aggressive:10, performance:9, status:9, driver:8 }
+  },
+  {
+    id: 'amg-gt',
+    name: 'AMG GT 63 S',
+    brand: 'MERCEDES-AMG',
+    emoji: '⚡',
+    desc: 'Four-door performance as nature intended. Handcrafted AMG engine, race-derived suspension, an interior that blurs the line between cockpit and salon.',
+    price: 'From $162,000',
+    specs: ['4.0L Biturbo V8', '630 hp', 'AMG SPEEDSHIFT', '0–60 in 3.1s', 'Rear-Biased AWD'],
+    tags: ['v8','sedan','driver','aggressive','performance','engineering'],
+    budget: 162000,
+    score: { v8:9, sedan:8, driver:9, aggressive:9, performance:9, engineering:9 }
+  },
+  {
+    id: 'g63',
+    name: 'AMG G 63',
+    brand: 'MERCEDES-AMG',
+    emoji: '🏔️',
+    desc: 'Born military. Raised luxury. The G-Wagen is an icon that defies category — equally at home on the Côte d\'Azur as the Serengeti. An obsession with a ladder frame.',
+    price: 'From $175,000',
+    specs: ['4.0L Biturbo V8', '577 hp', '3 Locking Differentials', 'Legendary Off-Road', 'Bespoke Interior'],
+    tags: ['v8','suv','offroad','aggressive','status'],
+    budget: 175000,
+    score: { v8:9, suv:9, offroad:10, aggressive:9, status:10, comfort:7 }
+  },
+  {
+    id: 'cayenne-e',
+    name: 'Cayenne Turbo E-Hybrid',
+    brand: 'PORSCHE',
+    emoji: '🔋',
+    desc: 'Genius in every dimension. The Cayenne\'s hybrid setup delivers supercar performance with genuine electric range — the thinking person\'s performance SUV.',
+    price: 'From $138,000',
+    specs: ['Turbo Hybrid V8', '729 hp', 'EV-Only Mode', 'Porsche Torque Vectoring', 'Air Suspension'],
+    tags: ['hybrid','suv','smart','engineering','eco'],
+    budget: 138000,
+    score: { hybrid:10, suv:9, smart:8, engineering:10, eco:9, performance:8 }
+  },
+  {
+    id: 'model-s',
+    name: 'Model S Plaid',
+    brand: 'TESLA',
+    emoji: '🔬',
+    desc: 'The benchmark. Record-shattering performance from a family saloon, with over-the-air updates that make it better every month. Silicon Valley meets Stuttgart.',
+    price: 'From $94,990',
+    specs: ['Tri-Motor EV', '1,020 hp', '0–60 in 1.99s', 'Yoke Steering', 'Autopilot Included'],
+    tags: ['ev','sedan','auto','smart','performance','eco'],
+    budget: 94990,
+    score: { ev:10, sedan:8, auto:10, smart:10, performance:9, engineering:9 }
+  },
+  {
+    id: 'db12',
+    name: 'DB12',
+    brand: 'ASTON MARTIN',
+    emoji: '🍸',
+    desc: 'The world\'s first super tourer. Hand-built in Gaydon, the DB12 is pure automotive jewellery — a GT car of staggering beauty and effortless, devastating performance.',
+    price: 'From $248,000',
+    specs: ['4.0L Twin-Turbo V8', '671 hp', 'Grand Tourer', 'Bespoke Leather', 'Q by Aston Martin'],
+    tags: ['v8','coupe','touring','prestige','driver','status'],
+    budget: 248000,
+    score: { v8:9, coupe:10, touring:10, prestige:10, driver:9, status:9 }
+  },
+  {
+    id: 'x7',
+    name: 'XM Label Red',
+    brand: 'BMW M',
+    emoji: '🏆',
+    desc: 'BMW M\'s first standalone model since the M1. A plug-in hybrid SAV of outrageous proportions and 738hp of M-engineered excess. Polarising. Unforgettable.',
+    price: 'From $185,000',
+    specs: ['Hybrid V8', '738 hp', '0–60 in 3.7s', 'M Suspension', 'Bowers & Wilkins Audio'],
+    tags: ['hybrid','suv','luxury','aggressive','performance'],
+    budget: 185000,
+    score: { hybrid:8, suv:9, luxury:8, aggressive:9, performance:8, engineering:9 }
+  },
+  {
+    id: 'panamera',
+    name: 'Panamera Turbo S E-Hybrid',
+    brand: 'PORSCHE',
+    emoji: '✈️',
+    desc: 'The Panamera proves a sports car need not sacrifice elegance. With hybrid power and air suspension that reads the road, this is the ultimate grand tourer for the discerning.',
+    price: 'From $211,000',
+    specs: ['Hybrid V8 + Motor', '689 hp', 'Air Suspension', 'Sport Turismo Available', 'Night Vision'],
+    tags: ['hybrid','sedan','touring','prestige','engineering','comfort'],
+    budget: 211000,
+    score: { hybrid:9, sedan:9, touring:9, prestige:9, engineering:10, comfort:9 }
+  }
+];
+
+// ═══════════════════════════════════════════════
+// SCREEN MANAGER
+// ═══════════════════════════════════════════════
+let currentScreen = 'hero';
+function showScreen(id) {
+  const current = document.querySelector('.screen.active');
+  if (current) { current.classList.add('exit'); setTimeout(() => current.classList.remove('active','exit'), 800); }
+  const next = document.getElementById(id);
+  setTimeout(() => next.classList.add('active'), 50);
+  currentScreen = id;
+}
+
+// ═══════════════════════════════════════════════
+// QUIZ ENGINE
+// ═══════════════════════════════════════════════
+let currentQ = 0;
+const answers = {};
+
+document.getElementById('start-btn').addEventListener('click', () => {
+  showScreen('quiz');
+  setTimeout(() => renderQuestion(0), 300);
+});
+
+function renderQuestion(index) {
+  const q = questions[index];
+  const area = document.getElementById('question-area');
+  const pct = ((index + 1) / questions.length * 100).toFixed(0);
+  document.getElementById('step-label').textContent =
+    String(index+1).padStart(2,'0') + ' / ' + String(questions.length).padStart(2,'0');
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('back-btn').disabled = index === 0;
+
+  let html = `<div class="quiz-q-label">Question ${index+1}</div>
+    <div class="quiz-question">${q.question}</div>
+    <div class="quiz-hint">${q.hint}</div>`;
+
+  if (q.type === 'options') {
+    html += `<div class="options-grid">`;
+    q.options.forEach(opt => {
+      const sel = answers[q.id] === opt.value ? 'selected' : '';
+      html += `<div class="option-card ${sel}" data-qid="${q.id}" data-val="${opt.value}">
+        <span class="option-icon">${opt.icon}</span>
+        <div class="option-title">${opt.title}</div>
+        <div class="option-desc">${opt.desc}</div>
+        <div class="option-check">✓</div>
+      </div>`;
+    });
+    html += `</div>`;
+  } else if (q.type === 'slider') {
+    const val = answers[q.id] || q.default;
+    html += `<div class="slider-wrap">
+      <div class="slider-value" id="slider-display">${q.format(val)}</div>
+      <div class="slider-labels"><span>${q.format(q.min)}</span><span>${q.format(q.max)}</span></div>
+      <input type="range" min="${q.min}" max="${q.max}" step="${q.step}" value="${val}" id="range-input">
+    </div>`;
+  }
+
+  area.style.opacity = '0';
+  area.style.transform = 'translateY(20px)';
+  area.innerHTML = html;
+  requestAnimationFrame(() => {
+    area.style.transition = 'opacity 0.4s, transform 0.4s';
+    area.style.opacity = '1'; area.style.transform = 'translateY(0)';
+  });
+
+  // Bind events
+  if (q.type === 'options') {
+    area.querySelectorAll('.option-card').forEach(card => {
+      card.addEventListener('click', () => {
+        area.querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        answers[q.id] = card.dataset.val;
+      });
+    });
+  } else if (q.type === 'slider') {
+    const input = document.getElementById('range-input');
+    const display = document.getElementById('slider-display');
+    input.addEventListener('input', () => {
+      answers[q.id] = parseInt(input.value);
+      display.textContent = q.format(answers[q.id]);
+    });
+    if (!answers[q.id]) answers[q.id] = q.default;
+  }
+}
+
+document.getElementById('next-btn').addEventListener('click', () => {
+  const q = questions[currentQ];
+  if (!answers[q.id]) {
+    // Auto-select first option or default value
+    if (q.type === 'options') answers[q.id] = q.options[0].value;
+    else answers[q.id] = q.default;
+  }
+  if (currentQ < questions.length - 1) {
+    currentQ++;
+    renderQuestion(currentQ);
+  } else {
+    // Done — go to loading then result
+    showScreen('loading');
+    setTimeout(() => {
+      const results = computeResults(answers);
+      buildResultScreen(results);
+      showScreen('result');
+    }, 2800);
+  }
+  document.getElementById('next-btn').textContent =
+    currentQ === questions.length - 1 ? 'Reveal My Match ✨' : 'Next →';
+});
+
+document.getElementById('back-btn').addEventListener('click', () => {
+  if (currentQ > 0) { currentQ--; renderQuestion(currentQ); }
+  document.getElementById('next-btn').innerHTML = currentQ === questions.length - 1 ?
+    'Reveal My Match ✨' : 'Next <span class="arrow">→</span>';
+});
+
+// ═══════════════════════════════════════════════
+// MATCHING ALGORITHM
+// ═══════════════════════════════════════════════
+function computeResults(ans) {
+  const budget = ans.budget || 150000;
+  const scored = carDatabase
+    .filter(car => car.budget <= budget * 1.15)
+    .map(car => {
+      let score = 0;
+      const keys = [ans.usage, ans.power, ans.body, ans.character, ans.tech, ans.priority];
+      keys.forEach(k => { if (k && car.score[k]) score += car.score[k]; });
+      // Bonus for under-budget
+      if (car.budget <= budget) score += 3;
+      return { ...car, matchScore: Math.min(Math.round(score / 60 * 100), 98) };
+    })
+    .sort((a,b) => b.matchScore - a.matchScore);
+
+  return scored.slice(0, 3);
+}
+
+// ═══════════════════════════════════════════════
+// RESULT BUILDER
+// ═══════════════════════════════════════════════
+function buildResultScreen(cars) {
+  const primary = cars[0] || carDatabase[0];
+  const others = cars.slice(1, 3);
+
+  const content = document.getElementById('result-content');
+  content.innerHTML = `
+    <div class="result-eyebrow">Your Perfect Match</div>
+    <h2 class="result-title">The <strong>${primary.name}</strong><br>was made for you.</h2>
+    <p class="result-tagline">Based on your responses, our intelligence has curated these extraordinary machines — each chosen to resonate with your unique automotive philosophy.</p>
+    <div class="divider"></div>
+    <div class="result-grid">
+      <div class="result-card featured">
+        <div class="card-badge">Primary Recommendation · ${primary.matchScore}% Match</div>
+        <span class="car-emoji">${primary.emoji}</span>
+        <div class="car-brand">${primary.brand}</div>
+        <div class="car-name">${primary.name}</div>
+        <p class="car-desc">${primary.desc}</p>
+        <div class="car-specs">${primary.specs.map(s => `<span class="spec-tag">${s}</span>`).join('')}</div>
+        <div class="car-price">${primary.price}</div>
+        <div class="match-score" style="margin-top:1.5rem;">
+          <div class="score-track"><div class="score-fill" style="width:0%" data-target="${primary.matchScore}%"></div></div>
+          <span class="score-label">${primary.matchScore}% match</span>
+        </div>
+      </div>
+      ${others.map(car => `
+        <div class="result-card">
+          <div class="card-badge">Runner Up · ${car.matchScore}% Match</div>
+          <span class="car-emoji">${car.emoji}</span>
+          <div class="car-brand">${car.brand}</div>
+          <div class="car-name">${car.name}</div>
+          <p class="car-desc">${car.desc}</p>
+          <div class="car-specs">${car.specs.slice(0,3).map(s => `<span class="spec-tag">${s}</span>`).join('')}</div>
+          <div class="car-price">${car.price}</div>
+          <div class="match-score">
+            <div class="score-track"><div class="score-fill" style="width:0%" data-target="${car.matchScore}%"></div></div>
+            <span class="score-label">${car.matchScore}% match</span>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="result-cta">
+      <button class="btn-primary" onclick="restartQuiz()">Refine My Search ↗</button>
+      <button class="btn-outline" onclick="restartQuiz()">Explore All Models</button>
+    </div>
+  `;
+
+  // Animate score bars after a delay
+  setTimeout(() => {
+    document.querySelectorAll('.score-fill').forEach(el => {
+      el.style.width = el.dataset.target;
+    });
+  }, 600);
+}
+
+function restartQuiz() {
+  currentQ = 0;
+  Object.keys(answers).forEach(k => delete answers[k]);
+  showScreen('hero');
+  document.getElementById('next-btn').innerHTML = 'Next <span class="arrow">→</span>';
+}
+</script>
+</body>
+</html>
